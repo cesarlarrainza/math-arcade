@@ -178,9 +178,19 @@
     };
     const unseenMixed = tiered(unseen);
 
+    // Focus: facts in his current game level come first, so levels move in clear steps.
+    const focusSet = new Set(opts.focus || []);
+    const inFocus = f => focusSet.has(f.key);
+    const focusLearning = learning.filter(inFocus), focusUnseen = unseenMixed.filter(inFocus);
+
     // Working set: up to 4 facts being learned, each with a different answer.
     const working = [];
     const takeWorking = (f) => { if (working.length < 4 && !working.some(w => w.answer === f.answer || w.key === f.key)) working.push(f); };
+    if (focusSet.size) {
+      // current level first: facts he's learning in it, then ones he hasn't seen yet
+      focusLearning.forEach(takeWorking);
+      focusUnseen.forEach(takeWorking);
+    }
     learning.forEach(takeWorking);
     const newRoom = working.length >= 3 ? 0 : working.length >= 1 ? 2 : 4;
     let added = 0;
@@ -192,7 +202,10 @@
     const otherKnown = shuffle(known.filter(f => !dueKnown.includes(f)), rand);
     const usedKeys = new Set(working.map(f => f.key));
     const fillers = [];
-    [dueKnown, otherKnown, unseenMixed, shuffle(learning, rand)].forEach(list => list.forEach(f => {
+    const fillerOrder = focusSet.size
+      ? [dueKnown.slice(0, 3), shuffle(focusLearning.concat(focusUnseen), rand), dueKnown.slice(3), otherKnown, shuffle(learning, rand), unseenMixed]
+      : [dueKnown, otherKnown, unseenMixed, shuffle(learning, rand)];
+    fillerOrder.forEach(list => list.forEach(f => {
       if (!usedKeys.has(f.key)) { usedKeys.add(f.key); fillers.push(f); }
     }));
 

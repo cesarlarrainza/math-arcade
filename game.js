@@ -172,7 +172,14 @@
     return 'Round done. Every round makes you faster.';
   }
 
-  const api = { masteredCount, LEVELS, BONUS, levelOf, world, beatenKeys, newlyBeaten, xpFor, RANKS, rank, stars, cheer, CHEERS, roundMessage };
+  // Facts still to master in the current level of each operation (what rounds should focus on).
+  function focusKeys(state, ops) {
+    const keys = [];
+    ops.forEach(op => { const w = world(state, op); if (w.current) w.current.facts.forEach(f => { if (E.status(state, f.key) !== 'green') keys.push(f.key); }); });
+    return keys;
+  }
+
+  const api = { focusKeys, masteredCount, LEVELS, BONUS, levelOf, world, beatenKeys, newlyBeaten, xpFor, RANKS, rank, stars, cheer, CHEERS, roundMessage };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Game = api;
 })(typeof self !== 'undefined' ? self : this);

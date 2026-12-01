@@ -360,7 +360,7 @@
   let play = null;
 
   function startRound(ops, mode) {
-    const seq = mode === 'placement' ? E.buildPlacement(ops[0]) : E.buildRound(state, ops, { length: 20 });
+    const seq = mode === 'placement' ? E.buildPlacement(ops[0]) : E.buildRound(state, ops, { length: 20, focus: G.focusKeys(state, ops) });
     state.xp = state.xp || 0;
     play = { beatenBefore: G.beatenKeys(state), rankBefore: G.rank(state), xpBefore: state.xp, combo: 0, bestCombo: 0, xpGained: 0, ops, mode, seq, i: 0, asked: 0, correct: 0, fast: 0, sumMs: 0, start: Date.now(), activeMs: 0, lastTick: Date.now(), allow: 0, mastered: [], missed: [], extra: 0, input: '', phase: 'ask', qStart: 0, busy: false };
     try { history.pushState({ round: true }, ''); } catch (e) { }
@@ -628,8 +628,13 @@
         el('div', { class: 'stat' }, el('div', { class: 'v' }, p.fast), el('div', { class: 'l' }, 'fast answers' + (newBest ? ' · new best!' : ''))),
         el('div', { class: 'stat' }, el('div', { class: 'v' }, 'x' + p.bestCombo), el('div', { class: 'l' }, 'best combo')),
         el('div', { class: 'stat' }, el('div', { class: 'v' }, Math.max(0.1, Math.round((p.totalMs || 0) / 60000 * 10) / 10) + ' min'), el('div', { class: 'l' }, 'played'))),
-      w ? el('div', { class: 'card' }, el('div', { class: 'opname' }, w.current ? `Next up: level ${w.current.number}, ${w.current.name}` : `${E.OPS[op].name} world complete!`),
-        w.current ? el('div', { class: 'muted small' }, `${w.current.mastered} of ${w.current.total} facts mastered in this level`) : null, levelDots(w)) : null,
+      w ? (() => {
+        const left = w.current ? w.current.facts.filter(f => E.status(state, f.key) !== 'green') : [];
+        return el('div', { class: 'card' }, el('div', { class: 'opname' }, w.current ? `Level ${w.current.number}: ${w.current.name}` : `${E.OPS[op].name} world complete!`),
+          w.current ? el('div', { class: 'muted small' }, `${w.current.mastered} of ${w.current.total} mastered. ${left.length} to go to beat this level.`) : null, levelDots(w),
+          left.length ? el('div', { class: 'small', style: 'margin-top:12px;font-weight:700' }, 'Facts left in this level') : null,
+          left.length ? el('div', { class: 'chips' }, left.map(f => el('span', { class: 'chip left' }, `${f.left} ${E.OPS[f.op].sym} ${f.right}`))) : null);
+      })() : null,
       p.mastered.length ? el('div', { class: 'card' }, el('div', { class: 'opname' }, 'Newly mastered'), el('div', { class: 'chips' }, p.mastered.map(f => el('span', { class: 'chip' }, `${f.left} ${E.OPS[f.op].sym} ${f.right} = ${f.answer}`)))) : null,
       uniqMissed.length ? el('div', { class: 'card' }, el('div', { class: 'opname' }, 'Practice these next'), el('div', { class: 'chips' }, uniqMissed.map(f => el('span', { class: 'chip red' }, `${f.left} ${E.OPS[f.op].sym} ${f.right} = ${f.answer}`)))) : null,
       el('button', { class: 'btn', onclick: () => startRound(p.ops, 'practice') }, 'Play again'),
