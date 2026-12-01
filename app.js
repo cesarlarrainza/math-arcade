@@ -189,7 +189,7 @@
   }
 
   // ---------- install as an app + sharing ----------
-  const APP_URL = 'https://cesarlarrainza.github.io/math-arcade/';
+  const APP_URL = 'https://matharcade.github.io/';
   const isStandalone = () => (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
   const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   let installEvent = null;
