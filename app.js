@@ -121,9 +121,37 @@
     if (canSpeak) try { if (speechSynthesis.speaking || speechSynthesis.pending) { speechSynthesis.cancel(); lastCancelAt = performance.now(); } } catch (e) { }
   }
 
-  // ---------- sound effects (made in code, no files to download) ----------
   let muted = lsGet('fastfacts.muted') === '1';
   let actx = null;
+
+  // ---------- iPhone silent mode ----------
+  // iPhones mute web sound in silent mode unless the page says it is playing media.
+  // On the first tap we (1) ask for the "playback" audio session where Safari supports it and
+  // (2) start a silent looping audio track, which puts the page in media mode like a music app.
+  let audioUnlocked = false, silentTrack = null;
+  function silentWavUrl() {
+    const rate = 8000, n = rate / 2, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+    const w = (o, str) => { for (let i = 0; i < str.length; i++) v.setUint8(o + i, str.charCodeAt(i)); };
+    w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true);
+    v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true);
+    v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+    return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
+  }
+  function unlockAudio() {
+    if (audioUnlocked) return;
+    audioUnlocked = true;
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { }
+    try {
+      silentTrack = new Audio(silentWavUrl());
+      silentTrack.loop = true; silentTrack.volume = 0.01; silentTrack.setAttribute('playsinline', '');
+      const p = silentTrack.play(); if (p && p.catch) p.catch(() => { audioUnlocked = false; });
+    } catch (e) { audioUnlocked = false; }
+    try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); } catch (e) { }
+  }
+  ['touchend', 'click', 'keydown'].forEach(ev => document.addEventListener(ev, () => { if (!muted || car) unlockAudio(); }, { capture: true }));
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && silentTrack && silentTrack.paused && (!muted || car)) { try { silentTrack.play().catch(() => { }); } catch (e) { } } });
+
+  // ---------- sound effects (made in code, no files to download) ----------
   function sfx(kind) {
     if (muted) return;
     try {
