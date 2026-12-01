@@ -137,6 +137,50 @@
     return b;
   }
 
+  // ---------- install as an app + sharing ----------
+  const APP_URL = 'https://cesarlarrainza.github.io/math-arcade/';
+  const isStandalone = () => (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  let installEvent = null;
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvent = e; if (document.querySelector('.rankcard')) viewHome(); });
+  window.addEventListener('appinstalled', () => { installEvent = null; lsSet('fastfacts.installed', '1'); });
+
+  function installCard() {
+    if (isStandalone() || lsGet('fastfacts.installHide') === '1') return null;
+    const hide = el('button', { class: 'link', style: 'padding:4px 0;font-size:13px', onclick: () => { lsSet('fastfacts.installHide', '1'); viewHome(); } }, 'Hide this');
+    if (installEvent) {
+      return el('div', { class: 'installcard' },
+        el('div', { class: 'opname' }, '📲 Get the app'),
+        el('div', { class: 'muted small' }, 'Install Math Arcade on this phone. It opens full screen from its own icon and works without signal.'),
+        el('button', { class: 'btn', onclick: async () => { try { installEvent.prompt(); const r = await installEvent.userChoice; if (r.outcome === 'accepted') { installEvent = null; viewHome(); } } catch (e) { } } }, 'Install app'), hide);
+    }
+    if (isIOS) {
+      return el('div', { class: 'installcard' },
+        el('div', { class: 'opname' }, '📲 Get the app'),
+        el('div', { class: 'small', style: 'margin-top:4px' }, 'In Safari: tap the Share button (square with an arrow), scroll down, tap “Add to Home Screen”, then Add.'),
+        el('div', { class: 'muted small', style: 'margin-top:6px' }, 'After that, always open Math Arcade from its icon so progress stays in one place.'), hide);
+    }
+    return el('div', { class: 'installcard' },
+      el('div', { class: 'opname' }, '📲 Get the app'),
+      el('div', { class: 'small', style: 'margin-top:4px' }, 'In Chrome: tap the ⋮ menu, then “Add to Home screen” or “Install app”.'), hide);
+  }
+
+  function shareApp() {
+    const data = { title: 'Math Arcade', text: 'Math Arcade: beat levels, rank up and get fast at math facts. Free.', url: APP_URL };
+    const copy = () => { try { navigator.clipboard.writeText(APP_URL).then(() => alertNote('Link copied. Paste it in a text.'), () => alertNote(APP_URL)); } catch (e) { alertNote(APP_URL); } };
+    if (navigator.share) navigator.share(data).catch(err => { if (!err || err.name !== 'AbortError') copy(); });
+    else copy();
+  }
+
+  function shareCard() {
+    return el('div', { class: 'card sharecard' },
+      el('div', { class: 'opname' }, 'Share Math Arcade'),
+      el('div', { class: 'muted small' }, 'Other families can scan this or open the link. Each kid’s progress stays on their own phone and their own family code.'),
+      el('img', { src: 'qr.png', alt: 'QR code for Math Arcade' }),
+      el('div', { class: 'linkbox' }, APP_URL),
+      el('button', { class: 'btn', onclick: shareApp }, 'Share link'));
+  }
+
   let wakeLock = null;
   async function keepAwake(on) {
     try {
@@ -153,7 +197,8 @@
       el('p', { class: 'muted' }, 'Beat levels, earn XP and rank up by getting faster at addition, subtraction, multiplication and division.'),
       storageOk ? null : el('p', { class: 'note' }, 'This browser is blocking saving, so progress won’t be saved when the app closes. Turn off private browsing to keep progress.'),
       el('button', { class: 'btn', onclick: () => viewKidName() }, 'I’m practicing'),
-      el('button', { class: 'btn ghost', onclick: () => viewParentLink() }, 'I’m the parent')
+      el('button', { class: 'btn ghost', onclick: () => viewParentLink() }, 'I’m the parent'),
+      el('div', { style: 'text-align:center;margin-top:16px' }, el('button', { class: 'link', onclick: shareApp }, 'Share this app with another family'))
     );
   }
 
@@ -289,6 +334,7 @@
           el('span', { class: 'muted small' }, rk.next ? `Master ${rk.toNext} more ${rk.toNext === 1 ? 'fact' : 'facts'} to reach ${rk.next}` : 'Every fact mastered. Math Master.'),
           el('span', { class: 'small', style: 'color:var(--gold);font-weight:800;white-space:nowrap;margin-left:10px' }, state.xp.toLocaleString() + ' XP'))),
       storageOk ? null : el('p', { class: 'note' }, 'This browser is blocking saving, so progress won’t be saved when the app closes. Turn off private browsing, or ask a parent.'),
+      installCard(),
       el('h2', null, 'Pick a world'),
       ...cards,
       el('button', { class: 'opcard', disabled: placedOps.length < 2 ? true : null, style: placedOps.length < 2 ? 'opacity:.5' : '', onclick: () => startRound(placedOps, 'practice') },
@@ -698,6 +744,7 @@
         el('button', { class: 'btn ghost', onclick: () => { try { navigator.clipboard.writeText(s.family); } catch (e) { } } }, 'Copy code')));
       else sections.push(el('p', { class: 'note' }, 'Cloud saving isn’t connected yet, so this page only shows on this phone. Once it’s connected you’ll be able to check from your own phone.'));
       sections.push(
+        shareCard(),
         el('button', { class: 'btn ghost', onclick: () => shareSummary(s, sum) }, 'Send me a summary'),
         el('button', { class: 'btn ghost', onclick: () => viewSetPin(true) }, 'Change PIN'),
         el('button', { class: 'btn ghost', style: 'color:var(--red)', onclick: ev => {
@@ -706,6 +753,7 @@
           const keep = { kid: state.kid, pin: state.pin, family: state.family }; state = Object.assign(E.newState(), keep); save(); viewHome();
         } }, 'Reset all progress'));
     } else {
+      sections.push(el('h2', null, 'Share'), shareCard());
       sections.push(el('button', { class: 'link', onclick: () => { role = null; lsSet('fastfacts.role', ''); viewRole(); } }, 'Unlink this phone'));
     }
     show(...sections);

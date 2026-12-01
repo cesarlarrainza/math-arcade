@@ -8,7 +8,10 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Lilita+One&display=swap" rel="stylesheet">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="icon.svg">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Math Arcade">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="description" content="Beat levels, rank up and get fast at math facts. Free.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <style>
   :root {
@@ -84,6 +87,10 @@
   .stats { grid-template-columns: 1fr 1fr; }
   @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
 
+  .installcard { background: var(--panel); border: 2px dashed var(--accent); border-radius: var(--r); padding: 14px 16px; margin-top: 14px; }
+  .installcard .btn { margin-top: 10px; padding: 12px; font-size: 17px; }
+  .sharecard img { display: block; width: 200px; height: 200px; margin: 12px auto; border-radius: 16px; background: #fff; padding: 8px; }
+  .linkbox { font-family: ui-monospace, Menlo, monospace; font-size: 14px; background: var(--panel2); padding: 10px 12px; border-radius: 10px; word-break: break-all; text-align: center; }
   /* home */
   .opcard { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 14px 16px; margin-top: 12px; }
   .opcard:active { transform: scale(.985); }
