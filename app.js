@@ -77,25 +77,48 @@
   // ---------- voice (car mode) ----------
   const canSpeak = 'speechSynthesis' in window;
 
+  // Phone browsers are picky about speech:
+  //  - iPhone Safari drops speech that is started right after cancel(), so only cancel when something is talking, then wait a beat.
+  //  - iPhone can garbage-collect an utterance mid-sentence, so keep a reference until it ends.
+  //  - Pick a real English voice once the list loads (Android loads voices late).
+  let voice = null; const liveUtterances = [];
+  function pickVoice() {
+    try {
+      const vs = speechSynthesis.getVoices() || [];
+      voice = vs.find(v => /en[-_]US/i.test(v.lang) && v.localService) || vs.find(v => /en[-_]US/i.test(v.lang)) || vs.find(v => /^en/i.test(v.lang)) || null;
+    } catch (e) { }
+  }
+  if (canSpeak) { pickVoice(); try { speechSynthesis.addEventListener('voiceschanged', pickVoice); } catch (e) { } }
+
   function speak(text) {
     return new Promise(res => {
       if (!canSpeak) return res();
-      let done = false; const fin = () => { if (!done) { done = true; res(); } };
+      let done = false; const fin = () => { if (!done) { done = true; const i = liveUtterances.indexOf(u); if (i >= 0) liveUtterances.splice(i, 1); res(); } };
+      text = speakable(text);
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'en-US'; u.rate = 1.0; u.volume = 1; if (voice) u.voice = voice;
+      u.onend = fin; u.onerror = fin;
+      const go = () => {
+        try { speechSynthesis.resume(); liveUtterances.push(u); speechSynthesis.speak(u); } catch (e) { fin(); }
+        setTimeout(fin, 2000 + text.length * 90);
+      };
       try {
-        speechSynthesis.cancel();
-        text = speakable(text);
-        const u = new SpeechSynthesisUtterance(text);
-        u.lang = 'en-US'; u.rate = 1.0; u.onend = fin; u.onerror = fin;
-        speechSynthesis.speak(u);
-        setTimeout(fin, 1500 + text.length * 90);
+        if (speechSynthesis.speaking || speechSynthesis.pending) { speechSynthesis.cancel(); lastCancelAt = performance.now(); setTimeout(go, 150); }
+        else {
+          const since = performance.now() - lastCancelAt;
+          if (since < 150) setTimeout(go, 150 - since);
+          else go(); // straight from the tap when possible, which is what unlocks speech on iPhone
+        }
       } catch (e) { fin(); }
     });
   }
   function speakable(t) {
     return t.replace(/×/g, ' times ').replace(/÷/g, ' divided by ').replace(/−/g, ' minus ').replace(/→/g, ', then ').replace(/\s+/g, ' ');
   }
+  let lastCancelAt = -1e9;
   function stopVoice() {
-    if (canSpeak) try { speechSynthesis.cancel(); } catch (e) { }
+    // Only cancel when something is actually talking; a needless cancel makes iPhone drop the next line.
+    if (canSpeak) try { if (speechSynthesis.speaking || speechSynthesis.pending) { speechSynthesis.cancel(); lastCancelAt = performance.now(); } } catch (e) { }
   }
 
   // ---------- sound effects (made in code, no files to download) ----------
@@ -319,7 +342,8 @@
           levelDots(w)));
     });
     const placedOps = E.OP_KEYS.filter(op => state.placed[op]);
-    const carBtn = el('button', { class: 'toggle' + (car ? ' on' : ''), onclick: () => { car = !car; lsSet('fastfacts.car', car ? '1' : '0'); document.body.classList.toggle('car', car); viewHome(); } },
+    const carBtn = el('button', { class: 'toggle' + (car ? ' on' : ''), onclick: () => { car = !car; lsSet('fastfacts.car', car ? '1' : '0'); document.body.classList.toggle('car', car); viewHome();
+        if (car && canSpeak) speak('Car mode on. I will read every question out loud.'); } },
       el('div', null, el('div', { class: 'opname' }, '🚗  Car mode'), el('div', { class: 'muted small' }, car ? 'Questions are read out loud. Answer on the keypad.' : 'Turn on to hear each question read out loud.')),
       el('div', { class: 'switch' }));
     show(
@@ -341,6 +365,7 @@
         el('div', { class: 'opsym', style: 'font-size:22px' }, 'Mix'),
         el('div', { class: 'opbody' }, el('div', { class: 'opname' }, 'Mixed challenge'), el('div', { class: 'opsub' }, placedOps.length < 2 ? 'Unlocks after you start two worlds' : 'All your worlds in one round'))),
       carBtn,
+      car && !canSpeak ? el('p', { class: 'note' }, 'This browser can’t read out loud. Try Safari on iPhone or Chrome on Android.') : null,
       el('div', { style: 'text-align:center;margin-top:18px' }, el('button', { class: 'link', onclick: viewPinGate }, 'Parent'))
     );
   }
@@ -598,7 +623,6 @@
       const known = E.allFacts(op).filter(f => (state.facts[f.key] || {}).lvl >= 2).length;
       const w = G.world(state, op);
       const msg = `Check done. You already know about ${known} of 81 ${E.OPS[op].name.toLowerCase()} facts. Your world starts at level ${w.current ? w.current.number : 1}.`;
-      if (car && canSpeak) speak(msg);
       show(
         el('div', { class: 'brand' }, E.OPS[op].name + ' world'),
         el('h1', null, 'Check done!'),
@@ -609,13 +633,13 @@
         el('button', { class: 'btn', onclick: () => startRound([op], 'practice') }, w.current ? 'Play level ' + w.current.number : 'Play'),
         el('button', { class: 'btn ghost', onclick: viewHome }, 'Home')
       );
+      if (car && canSpeak) speak(msg);
       return;
     }
     const acc = p.asked ? Math.round(p.correct / p.asked * 100) : 0;
     const uniqMissed = [...new Map(p.missed.map(f => [f.key, f])).values()];
     const headline = G.roundMessage(p.stars, acc, p.fast, uniqMissed.length);
     const spoken = (rankUp ? `Rank up! You're now a ${p.rankAfter.name}. ` : '') + beaten.map(b => b.boss ? 'Boss defeated! ' : 'Level beaten! ').join('') + headline + ` You earned ${p.xpGained} XP.`;
-    if (car && canSpeak) speak(spoken);
     const w = p.ops.length === 1 ? G.world(state, op) : null;
     show(
       el('div', { class: 'brand' }, 'Round complete'),
@@ -640,6 +664,7 @@
       el('button', { class: 'btn', onclick: () => startRound(p.ops, 'practice') }, 'Play again'),
       el('button', { class: 'btn ghost', onclick: viewHome }, 'Home')
     );
+    if (car && canSpeak) speak(spoken);
   }
 
   // ---------- parent ----------
