@@ -1,6 +1,6 @@
-// Cloud saving (Supabase). Leave blank to keep progress on this device only.
-// Paste your project URL and the "anon public" key here once the database is set up.
+// Cloud saving (Supabase). The publishable key is meant to be public; the database only allows
+// saving or loading progress with a family code, nothing else.
 window.FF_CONFIG = {
-  url: '',
-  key: ''
+  url: 'https://sptbtqeigzrjjutgrblc.supabase.co',
+  key: 'sb_publishable_86pEO54AqXKW8WxNO1Axww_CqebatCw'
 };
