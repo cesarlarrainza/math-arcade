@@ -28,7 +28,8 @@
   function rpc(fn, body) {
     return fetch(CLOUD.url.replace(/\/$/, '') + '/rest/v1/rpc/' + fn, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', apikey: CLOUD.key, Authorization: 'Bearer ' + CLOUD.key },
+      // New-style publishable keys (sb_publishable_...) go in the apikey header only; old JWT-style keys also go in Authorization.
+      headers: Object.assign({ 'Content-Type': 'application/json', apikey: CLOUD.key }, CLOUD.key.startsWith('sb_') ? {} : { Authorization: 'Bearer ' + CLOUD.key }),
       body: JSON.stringify(body)
     }).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
       .then(t => (t ? JSON.parse(t) : null));
@@ -725,6 +726,14 @@
     if (navigator.share) navigator.share({ title: 'Math Arcade progress', text }).catch(err => { if (!err || err.name !== 'AbortError') copy(); });
     else copy();
   }
+
+  // Belt and braces for older phones: block the double-tap zoom gesture itself.
+  let lastTouch = 0;
+  document.addEventListener('touchend', e => {
+    const now = Date.now();
+    if (now - lastTouch < 350 && e.target.closest('button')) { e.preventDefault(); e.target.closest('button').click(); }
+    lastTouch = now;
+  }, { passive: false });
 
   // keyboard support (testing on a computer)
   document.addEventListener('keydown', e => {

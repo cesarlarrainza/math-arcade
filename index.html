@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>Math Arcade</title>
 <meta name="theme-color" content="#1B1340">
 <link rel="manifest" href="manifest.webmanifest">
@@ -20,6 +20,9 @@
     --r: 18px;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  /* stop double-tap zoom: answers like 11 or 44 tap the same key twice */
+  html, body, button { touch-action: manipulation; }
+  button, .pad, .q { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   html, body { margin: 0; background: var(--bg); color: var(--text); }
   body { font: 17px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; min-height: 100vh; }
   #app { max-width: 560px; margin: 0 auto; padding: max(18px, env(safe-area-inset-top)) 18px max(24px, env(safe-area-inset-bottom)); }

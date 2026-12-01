@@ -1,5 +1,5 @@
 // Keeps Math Arcade working with no signal (car rides). Cloud saving catches up when back online.
-const CACHE = 'matharcade-v2';
+const CACHE = 'matharcade-v3';
 const FILES = ['./', 'index.html', 'app.js', 'engine.js', 'game.js', 'config.js', 'manifest.webmanifest', 'icon.svg'];
 
 self.addEventListener('install', e => {
